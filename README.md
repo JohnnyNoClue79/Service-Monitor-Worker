@@ -1,43 +1,49 @@
-# Service Monitor Worker (.NET)
+# Service Monitor Worker (.NET 8)
 
-A .NET worker service that periodically checks the health of configured URLs and logs whether each service is up or down. It uses `HttpClient` and `BackgroundService` on a schedule and is designed to be extended with database storage and alerting for real-world uptime monitoring. [web:98][web:178]
+A .NET 8 Worker Service that periodically checks the health of configured URLs on independent intervals and logs whether each service is up or down. Built with `BackgroundService`, `IHttpClientFactory`, and Dependency Injection, and structured for straightforward extension to database persistence and alerting.
 
 ## Features
+- **Independent Check Intervals:** Polls multiple configured endpoints on per-service schedules without blocking the main worker loop.
+- **Structured Health Telemetry:** Captures up/down status, HTTP status code, response latency (ms), UTC timestamp, and timeout/network error details.
+- **Centralized Logging:** Outputs clear `[UP]` and `[DOWN]` diagnostics via `Microsoft.Extensions.Logging`.
+- **Clean Repository Pattern:** Separates endpoint configuration (`IEndpointRepository`) from HTTP probe logic (`IEndpointMonitor`) for easy database or config-file extension.
 
-- Periodically ping multiple endpoints on independent intervals
-- Record basic status: up/down, HTTP status code, timestamp, and error message
-- Centralized logging for all checks
-- In-memory configuration of monitored endpoints, easy to expand to a database or config file [file:160]
+## Tech Stack
+- .NET 8 Worker Service (`BackgroundService`, Generic Host)
+- `IHttpClientFactory` / `HttpClient` for resilient HTTP health checks
+- Built-in Dependency Injection (`Microsoft.Extensions.DependencyInjection`)
 
-## Tech stack
+## Project Structure
+```text
+Service-Monitor-Worker/
+├── Program.cs                  # Configures Generic Host, HttpClient, DI, and hosted worker
+├── Endpoints.cs                # MonitoredEndpoint / HealthCheckResult models and repository
+├── EndpointMonitor.cs          # Executes HTTP probes and handles timeouts/exceptions
+├── MonitorWorkerService.cs     # BackgroundService scheduler loop and structured logging
+├── appsettings.json            # Logging and timeout settings
+└── ServiceMonitorWorker.csproj # .NET 8 project file
+```
 
-- .NET Worker Service (`BackgroundService`, Generic Host)
-- `HttpClient` for HTTP health checks
-- Dependency injection for monitor and repository components [web:98][web:125]
+## Quick Start
 
-## Project structure
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/JohnnyNoClue79/Service-Monitor-Worker.git
+   cd Service-Monitor-Worker
+   ```
 
-- `Program.cs` – sets up the generic host, DI, and registers the worker
-- `Endpoints.cs` – endpoint models and in-memory repository
-- `EndpointMonitor.cs` – logic for calling each URL and building a status result
-- `MonitorWorkerService.cs` – background loop that schedules and runs checks
+2. **Restore dependencies and run**
+   ```bash
+   dotnet restore
+   dotnet run
+   ```
 
-## Quick start
-
-1. **Clone the repo and restore**
-
-```bash
-git clone
-cd MonitorWorker
-dotnet restore
-Run the worker
-
-bash
-dotnet run
-The service will start and periodically log the health of each configured endpoint to the console. [web:98]
-
-Configure endpoints
-
-Edit Endpoints.cs and adjust the in-memory MonitoredEndpoint list (names, URLs, and intervals) to match the services you want to monitor. [web:178]
-
-undefined
+## Sample Output
+```text
+info: ServiceMonitorWorker.MonitorWorkerService[0]
+      Service Monitor Worker started at 2026-12-04 20:00:00 +00:00
+info: ServiceMonitorWorker.MonitorWorkerService[0]
+      [UP]   AuthApi-Health (https://httpstat.us/200) -> HTTP 200 in 142ms at 2026-12-04 20:00:00Z
+warn: ServiceMonitorWorker.MonitorWorkerService[0]
+      [DOWN] Gateway-Status (https://httpstat.us/503) -> Status: 503 | Latency: 118ms | Error: Non-success HTTP status: 503 (Service Unavailable) at 2026-12-04 20:00:00Z
+```
